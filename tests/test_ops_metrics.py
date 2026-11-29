@@ -252,3 +252,12 @@ class TestConnect502:
             assert w.closed and w.waited, "502 收尾未完成 close/wait_closed"
         finally:
             await r.stop()
+
+
+def test_panel_domain_fetches_request_all_domains():
+    """/domains 默认只回 top-2000:面板必须显式 limit=0,否则域名总数永远卡在 2000。"""
+    from auto_squid import api
+    for fn in (api._panel_domains_html, api._panel_metrics_html):
+        html = fn()
+        assert "/domains?limit=0" in html, f"{fn.__name__} 未取全量域名"
+        assert "/domains/meta?limit=0" in html, f"{fn.__name__} 元数据未取全量"

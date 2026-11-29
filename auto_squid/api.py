@@ -1024,7 +1024,7 @@ let data = {}, meta = {}, proxyIds = [];
 let activeProxy = new URLSearchParams(location.search).get('default_proxy') || null;
 
 async function fetchData() {
-  const [r1, r2, r3] = await Promise.all([fetch('/domains'), fetch('/domains/meta'), fetch('/config')]);
+  const [r1, r2, r3] = await Promise.all([fetch('/domains?limit=0'), fetch('/domains/meta?limit=0'), fetch('/config')]);
   data = await r1.json();
   meta = await r2.json();
   cfg = await r3.json();
@@ -1356,9 +1356,9 @@ function doRefresh() { fetchMetrics(); }
 // 都不带域名统计,可随面板周期刷新。
 async function fetchMetrics() {
   const [r1, r2, r3, r4, r5, r6, r7, r8, r9] = await Promise.all([
-    fetch('/quality/meta'), fetch('/domains'), fetch('/circuit'), fetch('/stats'),
+    fetch('/quality/meta'), fetch('/domains?limit=0'), fetch('/circuit'), fetch('/stats'),
     fetch('/proxies'), fetch('/metrics/summary'), fetch('/system-stats'),
-    fetch('/metrics/trend'), fetch('/domains/meta')]);
+    fetch('/metrics/trend'), fetch('/domains/meta?limit=0')]);
   qmeta = await r1.json();
   domainData = (await r2.json()) || {};
   circ = (await r3.json()) || {};
