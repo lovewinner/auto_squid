@@ -30,7 +30,6 @@ import resource
 import signal
 import socket
 import sys
-import tempfile
 import time
 from typing import Optional
 
@@ -42,7 +41,7 @@ from auto_squid.api import app as api_app, mount as mount_api
 from auto_squid import api as api_mod
 from auto_squid.config_schema import ProxyInfo
 from auto_squid.proxy_store import ProxyStore
-from auto_squid.router import Router, make_router
+from auto_squid.router import make_router
 
 from bench.mock_upstream import UpstreamCluster, ResponseProfile
 

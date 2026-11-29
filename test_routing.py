@@ -13,6 +13,7 @@ This script inspects the routing decision chain without making actual requests
 
 import argparse
 import asyncio
+import base64
 import json
 import sys
 import urllib.parse
@@ -21,8 +22,7 @@ from typing import Optional, List, Dict, Any
 
 from auto_squid.proxy_store import ProxyStore
 from auto_squid.router import Router, make_router
-from auto_squid.config_schema import Config, RouterConfig
-from auto_squid.api import mount
+from auto_squid.config_schema import Config
 import yaml
 from pathlib import Path
 
@@ -382,7 +382,6 @@ async def make_test_request(router: Router, url: str, proxy_host: str = "127.0.0
     Sends Proxy-Authorization (if creds provided) so the request passes the
     router's client auth. Returns the response plus timing info.
     """
-    import base64
     import httpx
     import time
 
@@ -506,11 +505,11 @@ def format_output(analysis: Dict[str, Any], json_output: bool = False) -> str:
         if dc.get('ref_ewma') is not None:
             lines.append(f"    基准 EWMA: {dc['ref_ewma']*1000:.1f}ms")
         if dc.get('circuit_open'):
-            lines.append(f"    ⚠ 熔断器打开 - 将回退到竞速")
+            lines.append("    ⚠ 熔断器打开 - 将回退到竞速")
         if dc.get('immediate_degraded'):
-            lines.append(f"    ⚠ 立即降级 - 将回退到竞速")
+            lines.append("    ⚠ 立即降级 - 将回退到竞速")
         if dc.get('quality_degraded'):
-            lines.append(f"    ⚠ 质量降级 - 将回退到竞速")
+            lines.append("    ⚠ 质量降级 - 将回退到竞速")
     else:
         lines.append(f"  ✗ 缓存未命中: {dc.get('reason', '未知')}")
         if dc.get('proxy_id'):
@@ -529,11 +528,11 @@ def format_output(analysis: Dict[str, Any], json_output: bool = False) -> str:
             lines.append(f"    更新时间: {sc['updated_at']}")
         lines.append(f"    年龄: {sc.get('age_seconds',0):.1f}秒 / TTL: {sc.get('ttl_seconds',0)}秒")
         if sc.get('circuit_open'):
-            lines.append(f"    ⚠ 熔断器打开 - 将回退到竞速")
+            lines.append("    ⚠ 熔断器打开 - 将回退到竞速")
         if sc.get('policy_allows', True) is False:
-            lines.append(f"    ⚠ 策略阻止 - 将回退到竞速")
+            lines.append("    ⚠ 策略阻止 - 将回退到竞速")
         if sc.get('immediate_degraded'):
-            lines.append(f"    ⚠ 立即降级 - 将回退到竞速")
+            lines.append("    ⚠ 立即降级 - 将回退到竞速")
     else:
         lines.append(f"  ✗ 粘性未命中: {sc.get('reason', '未知')}")
         if sc.get('proxy_id'):
@@ -882,8 +881,7 @@ async def main():
     if args.api_url:
         # Connect to running instance via API
         import httpx
-        import base64
-
+    
         cfg = load_config(args.config)
         api_user, api_pass = args.api_user, args.api_pass
         if not api_user:
@@ -920,14 +918,12 @@ async def main():
             meta_resp = await client.get("/domains/meta", headers=headers)
             quality_resp = await client.get("/quality", headers=headers)
             circuit_resp = await client.get("/circuit", headers=headers)
-            policies_resp = await client.get("/policies", headers=headers)
             config_resp = await client.get("/config", headers=headers)
             stats_resp = await client.get("/metrics", headers=headers)
 
             meta = meta_resp.json()
             quality = quality_resp.json()
             circuit = circuit_resp.json()
-            policies = policies_resp.json()
             config = config_resp.json()
             stats = stats_resp.json()
 

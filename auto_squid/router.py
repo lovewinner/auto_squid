@@ -55,11 +55,7 @@ from .config_schema import (PolicyConfig, RouterConfig, AutoTuneConfig,
                             is_valid_host, router_config_from_flat)
 from .tuner import AutoTuner
 from .pools import ConnectionPools
-from .selector import (ProxySelector, _CIRCUIT_THRESHOLD, _CIRCUIT_MAX_BACKOFF,
-                       _SLOW_START_WINDOW, _SLOW_START_SUCCESS, _LB_BIAS_DEFAULT,
-                       _FAIL_PENALTY_DEFAULT,
-                       ERROR_TIMEOUT, ERROR_CONNECT, ERROR_HTTP_5XX, ERROR_TLS,
-                       ERROR_PROTOCOL, ERROR_CANCELLED, ERROR_OTHER)
+from .selector import (ProxySelector, ERROR_TIMEOUT, ERROR_CONNECT, ERROR_OTHER)
 from .http_cache import (HttpCache, CACHEABLE_STATUS, NO_BODY_STATUS,
                          DOMAIN_KEY_MAX_LEN, _INVALIDATING_METHODS,
                          domain_key_from_url)
@@ -2910,8 +2906,7 @@ class Router:
         except (BrokenPipeError, ConnectionError, OSError):
             pass
 
-    @staticmethod
-    async def _write_connect_502(client_writer) -> None:
+    async def _write_connect_502(self, client_writer) -> None:
         """给 CONNECT 客户端回 502 裸响应并关闭连接。
 
         必须传 **client_writer**:CONNECT 路径下 `_dispatch_single` 的 `writer`
@@ -3993,7 +3988,6 @@ class Router:
         """
         if pid is not None:
             try:
-                proxy = self.proxy_store.get(pid)
                 # 慢单发采样:测"发起到首字节"耗时。失败抛出让调用方回退(不观测)。
                 _perf_t0 = time.perf_counter()
                 _pid, method, url, resp, client = await self._try_http(

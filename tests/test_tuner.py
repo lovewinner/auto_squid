@@ -12,7 +12,6 @@
 import asyncio
 import json
 import tempfile
-from unittest import mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +20,7 @@ from auto_squid.api import app
 import auto_squid.api as api_module
 from auto_squid.config_schema import AutoTuneConfig
 from auto_squid.proxy_store import ProxyStore
-from auto_squid.router import Router, make_router
+from auto_squid.router import make_router
 from auto_squid.tuner import AutoTuner, _WEIGHT_BOUNDS, _WEIGHT_KEYS
 
 

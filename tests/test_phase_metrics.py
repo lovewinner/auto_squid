@@ -1256,7 +1256,6 @@ def test_flush_deletes_only_the_evicted_rows(tmp_path=None):
 
 def test_prune_cost_is_not_a_full_sort():
     """淘汰用 nsmallest(k),不在事件循环上全表排序。"""
-    import heapq
     sel = _selector()
     for i in range(40):
         sel.record_ttfb('p1', 0.01, domain=f"d{i}.test:443")

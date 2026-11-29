@@ -9,7 +9,6 @@
 import asyncio
 import time
 
-import pytest
 from fastapi.testclient import TestClient
 
 from auto_squid.api import app as api_app, mount
@@ -217,5 +216,39 @@ class TestOpsEndpoints:
             await r.start()
             await asyncio.sleep(0.22)
             assert len(r.trend_snapshot()) >= 2, "趋势循环未产生桶"
+        finally:
+            await r.stop()
+
+class _FakeWriter:
+    def __init__(self):
+        self.data = b""
+        self.closed = False
+        self.waited = False
+
+    def write(self, b):
+        self.data += b
+
+    async def drain(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+    async def wait_closed(self):
+        self.waited = True
+
+
+class TestConnect502:
+    async def test_write_connect_502_closes_and_waits(self):
+        """502 收尾必须走有界 close:此前 staticmethod 内引用 self,NameError 被
+        except 吞掉,wait_closed 从未执行(关闭确认形同虚设)。"""
+        r = make_router(ProxyStore(), listen_host=HOST, listen_port=ROUTER_PORT,
+                        db_path=f'/tmp/ops_metrics_{time.time_ns()}.db',
+                        probe_interval_sec=0.0)
+        try:
+            w = _FakeWriter()
+            await r._write_connect_502(w)
+            assert b"502 Bad Gateway" in w.data
+            assert w.closed and w.waited, "502 收尾未完成 close/wait_closed"
         finally:
             await r.stop()

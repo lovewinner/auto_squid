@@ -917,7 +917,6 @@ class ProxySelector:
           明细从几十 KB 降到底部 KB,且不随窗口大小膨胀。use_cache=False
           (落盘 _flush_to_db) 保留完整 mm(含样本/质心)以正确序列化持久化。
         """
-        cache_ok = False
         if use_cache:
             ver, cached = self._domain_snapshot_cache
             if domain is None and ver == self._metrics_version and cached is not None:

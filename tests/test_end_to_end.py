@@ -151,7 +151,6 @@ async def test_end_to_end_http_forwarding_utf8_header():
     whole request after the race was won. The utf-8 bytes must reach the client
     byte-identical.
     """
-    hit = []
     proxy_srv = await run_mock_proxy_utf8_header(HOST, PROXY_PORT)
     proxy_store = ProxyStore()
     proxy_store.add(ProxyInfo(id='mock1', host=HOST, port=PROXY_PORT))
@@ -1735,7 +1734,7 @@ async def run_chunked_proxy(host, port):
     chunked framing (upstream_cl is None → use_chunked)."""
     async def handle(reader, writer):
         try:
-            line = await reader.readline()
+            await reader.readline()
             while True:
                 h = await reader.readline()
                 if not h or h in (b"\r\n", b"\n"):
@@ -2535,11 +2534,6 @@ async def test_coalescing_timeout_falls_back():
         async def one_get():
             return await send_http_get(HOST, ROUTER_PORT, url=url)
 
-        url = b"http://slow-herd.example.com/api/items"
-
-        async def one_get():
-            return await send_http_get(HOST, ROUTER_PORT, url=url)
-
         bodies = await asyncio.wait_for(asyncio.gather(*[one_get() for _ in range(2)]),
                                         timeout=3.0)
         # 全部成功且 body 正确(慢 mock 返回 'slow')。
@@ -3320,7 +3314,7 @@ class TestOrderedForDomain:
     def test_stagger_initial_domain_agnostic(self):
         """冷启动判定保持全局:域名无观测时 ordered_for_domain 回退全局排序(可信),
         不翻倍;只有全局质量全空才翻倍。"""
-        from auto_squid.router import Router, make_router
+        from auto_squid.router import make_router
         ps = ProxyStore()
         ps.add(ProxyInfo(id='fast', host='h1', port=3128))
         ps.add(ProxyInfo(id='slow', host='h2', port=3128))
@@ -3530,7 +3524,6 @@ class TestCircuitBreaker:
         模拟:2 个代理全部熔断 → ordered_for_domain 为空 → _dispatch_single 注入
         ['local'](escape=True)→ 即使 local 也熔断,仍被 builder 放入候选。
         """
-        import asyncio
         local_srv = await run_local_http_server(HOST, LOCAL_HTTP_PORT)
         ps = ProxyStore()
         # 两个端口都无人监听 → 会被熔断
@@ -3720,7 +3713,7 @@ class TestCircuitBreaker:
         ps.add(ProxyInfo(id='down', host=HOST, port=31990))  # 无人监听 → 失败
         r = make_router(ps, listen_host=HOST, listen_port=10829,
                    max_retries=2, enable_http_cache=False,
-                   probe_interval_sec=0.0, probe_canary=f"127.0.0.1:1",
+                   probe_interval_sec=0.0, probe_canary="127.0.0.1:1",
                    circuit_threshold=2, circuit_max_backoff=100.0,
                    db_path=tempfile.mktemp(suffix='.db'))
         try:
@@ -5105,19 +5098,24 @@ class TestAdaptiveConcurrencyLimit:
         assert s['proxy_concurrency_limits'] == {}
 
 
+def _conn_pool_router(**kw):
+    """TestConnPool / TestConnPoolIdlePause 共用:同一套预热池参数。"""
+    store = ProxyStore()
+    store.add(ProxyInfo(id='p', host=HOST, port=31991))
+    kw.setdefault('conn_pool_enabled', True)
+    kw.setdefault('conn_pool_per_proxy', 2)
+    kw.setdefault('conn_pool_total', 8)
+    kw.setdefault('conn_pool_refill_interval', 0.0)  # 只取不补(测试手动补)
+    return make_router(store, listen_host='127.0.0.1', listen_port=10809,
+                       db_path=tempfile.mktemp(suffix='.db'), **kw)
+
+
 class TestConnPool:
     """CONNECT 上游 TCP 预热池(P1):CONNECT 优先取池中已连接 socket,省建连;
     带 per-proxy/全局 fd 预算与空闲超时,防泄漏。"""
 
     def _router(self, **kw):
-        store = ProxyStore()
-        store.add(ProxyInfo(id='p', host=HOST, port=31991))
-        kw.setdefault('conn_pool_enabled', True)
-        kw.setdefault('conn_pool_per_proxy', 2)
-        kw.setdefault('conn_pool_total', 8)
-        kw.setdefault('conn_pool_refill_interval', 0.0)  # 只取不补(测试手动补)
-        return make_router(store, listen_host='127.0.0.1', listen_port=10809,
-                      db_path=tempfile.mktemp(suffix='.db'), **kw)
+        return _conn_pool_router(**kw)
 
     @pytest.mark.asyncio
     async def test_refill_then_peek_reuses_connection(self):
@@ -5709,14 +5707,7 @@ class TestConnPoolIdlePause:
     """
 
     def _router(self, **kw):
-        store = ProxyStore()
-        store.add(ProxyInfo(id='p', host=HOST, port=31991))
-        kw.setdefault('conn_pool_enabled', True)
-        kw.setdefault('conn_pool_per_proxy', 2)
-        kw.setdefault('conn_pool_total', 8)
-        kw.setdefault('conn_pool_refill_interval', 0.0)  # 只取不补(测试手动补)
-        return make_router(store, listen_host='127.0.0.1', listen_port=10809,
-                      db_path=tempfile.mktemp(suffix='.db'), **kw)
+        return _conn_pool_router(**kw)
 
     @pytest.mark.asyncio
     async def test_default_pause_off_keeps_old_behavior(self):
@@ -7528,8 +7519,8 @@ class TestRaceStaggeredCleanupOnAllFail:
         # 若候选同步失败,竞速会在取消前正常走完并 self-retrieve,测不到 bug。
         async def slow_tunnel(place, method, url, headers, body):
             await asyncio.sleep(0.05)
-            raise RuntimeError(f'upstream returned non-200 for CONNECT: '
-                               f'HTTP/1.1 503 Service Unavailable')
+            raise RuntimeError('upstream returned non-200 for CONNECT: '
+                               'HTTP/1.1 503 Service Unavailable')
 
         r._make_race_task = lambda place, method, url, headers, body, domain=None: \
             asyncio.create_task(slow_tunnel(place, method, url, headers, body))
@@ -8204,7 +8195,6 @@ class TestCliConfigErrorExit:
     """#13: 配置加载失败(坏 YAML / 未知键)→ 打印可读错误,不抛裸 traceback。"""
 
     def _run_load(self, tmp_path, content=None, flag_path=None):
-        import subprocess, sys
         import auto_squid.cli  # noqa: F401  确保可导入(不 import 则 cli 未走)
         cfg_path = tmp_path / ("config.yaml" if content is not None else "missing.yaml")
         if content is not None:
@@ -8214,7 +8204,7 @@ class TestCliConfigErrorExit:
         return cli._load_config(target)
 
     def test_bad_yaml_exits_code_2(self, tmp_path):
-        import subprocess, sys, textwrap
+        import subprocess, sys
         p = tmp_path / "bad.yaml"
         p.write_text("router: [unclosed\n")
         r = subprocess.run(
@@ -8310,7 +8300,7 @@ class TestSetupLoggingLevel:
         return cfg
 
     def test_debug_level_writes_debug_to_file(self, tmp_path):
-        cfg = self._setup(tmp_path, "DEBUG")
+        self._setup(tmp_path, "DEBUG")
         log_path = tmp_path / "test.log"
         rlog = logging.getLogger("auto_squid.router")
         rlog.debug("per-request debug marker zzz")
@@ -8319,7 +8309,7 @@ class TestSetupLoggingLevel:
         self._reset_logging()
 
     def test_info_level_short_circuits_debug(self, tmp_path):
-        cfg = self._setup(tmp_path, "INFO")
+        self._setup(tmp_path, "INFO")
         log_path = tmp_path / "test.log"
         rlog = logging.getLogger("auto_squid.router")
         rlog.debug("debug marker that must NOT appear qqq")
@@ -9457,15 +9447,6 @@ class TestStaleConnRetry:
             # 同步用例也得真正执行 stop():裸 r.stop() 只创建协程从不 await,
             # 除了 RuntimeWarning,SQLite 句柄也一直悬着没关。
             asyncio.run(r.stop())
-
-    """审计 P2#2 回归:共享缓存对"携带 Cookie/Authorization 的请求"在读、写
-    两侧都按私密头集收敛,防止 A 客户端的个性化响应串给 B 客户端。"""
-
-    def _router(self, **kw):
-        store = ProxyStore()
-        store.add(ProxyInfo(id='p', host='h', port=3128))
-        return make_router(store, listen_host=HOST, listen_port=10809,
-                      db_path=tempfile.mktemp(suffix='.db'), **kw)
 
 class TestHttpCachePrivacy:
     """审计 P2#2 回归:共享缓存对"携带 Cookie/Authorization 的请求"在读、写

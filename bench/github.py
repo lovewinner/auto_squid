@@ -277,9 +277,9 @@ def print_row(prefix: str, m: dict) -> None:
         for pid, n in req.items():
             a = att.get(pid)
             parts.append(f"{pid}: {n} 次" if a is None or a == n else f"{pid}: {n} 次 (尝试 {a})")
-        print(f"  上游分布      : " + (" | ".join(parts) if parts else "(无增量)"))
+        print("  上游分布      : " + (" | ".join(parts) if parts else "(无增量)"))
     else:
-        print(f"  上游分布      : N/A (per-proxy 计数拉取失败)")
+        print("  上游分布      : N/A (per-proxy 计数拉取失败)")
     if conn.get("hits") is not None:
         print(f"  连接池        : hits {conn['hits']}  借P2 {conn.get('steals', 0)}  "
               f"misses {conn['misses']}  新建 {conn['new_conns']}  "
@@ -362,7 +362,7 @@ async def amain(args) -> int:
 def _print_round_summary(metrics: list, args) -> None:
     """多轮紧凑汇总:每轮一行的关键指标表,便于横向看方差。"""
     print(f"\n{'='*70}\n多轮汇总 (rounds={args.rounds})\n{'='*70}")
-    print(f"轮次  完成rps  TTFB p50   p95    p99    err%     HTTP缓存%")
+    print("轮次  完成rps  TTFB p50   p95    p99    err%     HTTP缓存%")
     for i, m in enumerate(metrics, 1):
         tt = m["latency"]["ttfb_ms"]
         cache = m["cache"]

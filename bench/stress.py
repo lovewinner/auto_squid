@@ -1113,7 +1113,7 @@ def print_report(metrics_list: list, git_ver: str, upstream_mode: str,
             print(f"  缓存          : HTTP命中 {c['http_hit_rate']*100:.1f}%  域名命中 {c['domain_hit_rate']*100:.1f}%  "
                   f"(hits={c['http_hits']} misses={c['http_misses']} 条目末值={c['http_cache_entries_end']})")
         else:
-            print(f"  缓存          : N/A (计数器拉取失败)")
+            print("  缓存          : N/A (计数器拉取失败)")
         r = m['racing']
         if r['amplification'] is not None:
             print(f"  竞速          : 放大率 {r['amplification']:.2f}x  上游尝试 {r['upstream_attempts']}  竞速触发 {r['invocations']}")
@@ -1145,7 +1145,7 @@ def print_report(metrics_list: list, git_ver: str, upstream_mode: str,
             tag = "✓" if cor['failed'] == 0 else "✗"
             print(f"  正确性        : {tag} 校验 {cor['passed']} 通过 / {cor['failed']} 失败")
         else:
-            print(f"  正确性        : 未校验 (real 模式或该场景不捕获 body)")
+            print("  正确性        : 未校验 (real 模式或该场景不捕获 body)")
         print(f"  归因          : 上游触顶={m['attribution']['upstream_throttled']}  瓶颈={m['attribution']['bottleneck']}")
     print("\n" + "=" * 78)
 
